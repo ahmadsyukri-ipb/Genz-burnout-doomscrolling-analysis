@@ -1,0 +1,701 @@
+---
+title: "MINI PROJECT PEMPRO"
+format: html
+editor: visual
+---
+
+## Mini Project
+
+Kode dari Tahap 1, 2, dan 4
+
+```{r}
+#| echo: true
+library(dplyr)
+library(ggplot2)
+```
+
+```{r}
+#| echo: true
+set.seed(123)
+# TAHAP 1: PEMBERSIHAN & PENYIAPAN DATA
+
+df <- read.csv("D:/Institute Pertanian Bogor/Magister Statistika & Sains Data IPB/Semester 1/Pemograman Statistika/Mini Project/sleep_mobile_stress_dataset_15000.csv")
+
+# Cek struktur dan ringkasan awal
+dim(df)
+str(df)
+summary(df)
+
+# Cek missing value dan duplikat
+colSums(is.na(df))
+sum(duplicated(df))
+
+# Hapus NA dan duplikat jika ada
+df_clean <- na.omit(df)
+df_clean <- df_clean[!duplicated(df_clean), ]
+
+# Cek outlier manual dengan rumus IQR (Q1 - 1.5*IQR dan Q3 + 1.5*IQR)
+q1_screen <- quantile(df_clean$daily_screen_time_hours, 0.25)
+q3_screen <- quantile(df_clean$daily_screen_time_hours, 0.75)
+iqr_screen <- q3_screen - q1_screen
+sum(df_clean$daily_screen_time_hours < (q1_screen - 1.5 * iqr_screen) | 
+      df_clean$daily_screen_time_hours > (q3_screen + 1.5 * iqr_screen))
+
+q1_sleep <- quantile(df_clean$sleep_duration_hours, 0.25)
+q3_sleep <- quantile(df_clean$sleep_duration_hours, 0.75)
+iqr_sleep <- q3_sleep - q1_sleep
+sum(df_clean$sleep_duration_hours < (q1_sleep - 1.5 * iqr_sleep) | 
+      df_clean$sleep_duration_hours > (q3_sleep + 1.5 * iqr_sleep))
+
+# Filter khusus Gen Z (umur 18 sampai 25 tahun)
+genz <- subset(df_clean, age >= 18 & age <= 25)
+
+# Buat indeks burnout dan kategori risiko 
+genz$burnout_index <- (genz$stress_level + (11 - genz$sleep_quality_score)) / 2
+batas_median <- median(genz$burnout_index)
+genz$burnout_risk <- ifelse(genz$burnout_index >= batas_median, "Tinggi", "Rendah")
+
+# Ubah ke factor
+genz$gender <- as.factor(genz$gender)
+genz$occupation <- as.factor(genz$occupation)
+genz$caffeine_intake_cups <- as.factor(genz$caffeine_intake_cups)
+genz$burnout_risk <- as.factor(genz$burnout_risk)
+
+nrow(genz)
+head(genz)
+
+write.csv(genz, "data_genz_clean.csv", row.names = FALSE)
+
+
+# TAHAP 2: EKSPLORASI & VISUALISASI DATA
+
+# 1. Histogram & Densitas Daily Screen Time
+p1 <- ggplot(genz, aes(x = daily_screen_time_hours)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 25, fill = "skyblue", color = "white") +
+  geom_density(color = "darkblue", linewidth = 1) +
+  labs(title = "Sebaran Durasi Layar Harian Gen Z (18-25 Tahun)",
+       x = "Durasi Layar (Jam)", y = "Densitas") +
+  theme_minimal()
+print(p1)
+
+# 2. Histogram & Densitas Penggunaan Ponsel Sebelum Tidur
+p2 <- ggplot(genz, aes(x = phone_usage_before_sleep_minutes)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 25, fill = "lightsalmon", color = "white") +
+  geom_density(color = "darkred", linewidth = 1) +
+  labs(title = "Sebaran Durasi Ponsel Sebelum Tidur (18-25 Tahun)",
+       x = "Durasi (Menit)", y = "Densitas") +
+  theme_minimal()
+print(p2)
+
+# 3. Tren Doomscrolling vs Kualitas Tidur 
+p3 <- ggplot(genz, aes(x = phone_usage_before_sleep_minutes, y = sleep_quality_score, color = gender, fill = gender)) +
+  geom_point(shape = 21, alpha = 0.3, size = 1.1, stroke = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, linewidth = 1.2, alpha = 0.25) +
+  facet_wrap(~ gender) +
+  scale_color_brewer(palette = "Set1") +
+  scale_fill_brewer(palette = "Pastel1") +
+  labs(title = "Tren Penggunaan Ponsel Sebelum Tidur vs Kualitas Tidur",
+       subtitle = "Garis regresi linier beserta interval kepercayaan 95% per gender",
+       x = "Penggunaan Ponsel Sebelum Tidur (Menit)", y = "Skor Kualitas Tidur") +
+  theme_bw() +
+  theme(legend.position = "none")
+print(p3)
+
+# 4. Tren Doomscrolling vs Tingkat Stres 
+p4 <- ggplot(genz, aes(x = phone_usage_before_sleep_minutes, y = stress_level, color = gender, fill = gender)) +
+  geom_point(shape = 21, alpha = 0.3, size = 1.1, stroke = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, linewidth = 1.2, alpha = 0.25) +
+  facet_wrap(~ gender) +
+  scale_color_brewer(palette = "Dark2") +
+  scale_fill_brewer(palette = "Pastel2") +
+  labs(title = "Tren Penggunaan Ponsel Sebelum Tidur vs Tingkat Stres",
+       subtitle = "Garis regresi linier beserta interval kepercayaan 95% per gender",
+       x = "Penggunaan Ponsel Sebelum Tidur (Menit)", y = "Tingkat Stres") +
+  theme_bw() +
+  theme(legend.position = "none")
+print(p4)
+
+# 5. Boxplot Tingkat Stres berdasarkan Konsumsi Kafein
+p5 <- ggplot(genz, aes(x = caffeine_intake_cups, y = stress_level, fill = caffeine_intake_cups)) +
+  geom_boxplot() +
+  labs(title = "Perbandingan Tingkat Stres Berdasarkan Konsumsi Kafein",
+       x = "Konsumsi Kafein (Cangkir/Hari)", y = "Tingkat Stres") +
+  theme_minimal() +
+  theme(legend.position = "none")
+print(p5)
+
+
+# TAHAP 4: SIMULASI MCMC (METROPOLIS-HASTINGS)
+
+# Estimasi parameter skala (sigma) sebaran target Rayleigh dari data burnout_index
+n_data <- length(genz$burnout_index)
+sigma_target <- sqrt(sum(genz$burnout_index^2) / (2 * n_data))
+
+# Rumus PDF Rayleigh: f(x) = (x / sigma^2) * exp(-x^2 / (2 * sigma^2))
+pdf_rayleigh <- function(x, sigma) {
+  ifelse(x > 0, (x / (sigma^2)) * exp(-(x^2) / (2 * sigma^2)), 0)
+}
+
+# Rumus PDF Chi-Square: g(x|k) = (1 / (2^(k/2) * gamma(k/2))) * x^(k/2 - 1) * exp(-x/2)
+pdf_chisq <- function(x, k) {
+  ifelse(x > 0, (1 / (2^(k / 2) * gamma(k / 2))) * (x^(k / 2 - 1)) * exp(-x / 2), 0)
+}
+
+# Rumus PDF Normal: g(x|mu, sd)
+pdf_normal <- function(x, mu, sd) {
+  (1 / (sd * sqrt(2 * pi))) * exp(-0.5 * ((x - mu) / sd)^2)
+}
+
+# Pengaturan awal simulasi
+n_iter <- 10000
+burn_in <- 2000
+x_awal <- sum(genz$burnout_index) / n_data
+
+# --- A. METROPOLIS-HASTINGS PROPOSAL 1: CHI-SQUARE (df = X_t) ---
+rantai_chisq <- numeric(n_iter)
+rantai_chisq[1] <- x_awal
+terima_chisq <- 0
+
+for (t in 2:n_iter) {
+  x_curr <- rantai_chisq[t - 1]
+  y_cand <- rchisq(1, df = x_curr)
+  
+  atas <- pdf_rayleigh(y_cand, sigma_target) * pdf_chisq(x_curr, y_cand)
+  bawah <- pdf_rayleigh(x_curr, sigma_target) * pdf_chisq(y_cand, x_curr)
+  
+  alpha <- ifelse(bawah == 0, 0, min(1, atas / bawah))
+  
+  if (runif(1) < alpha) {
+    rantai_chisq[t] <- y_cand
+    terima_chisq <- terima_chisq + 1
+  } else {
+    rantai_chisq[t] <- x_curr
+  }
+}
+
+# --- B. METROPOLIS-HASTINGS PROPOSAL 2: NORMAL N(X_t, sd^2) ---
+rantai_norm <- numeric(n_iter)
+rantai_norm[1] <- x_awal
+terima_norm <- 0
+sd_prop <- 2.5
+
+for (t in 2:n_iter) {
+  x_curr <- rantai_norm[t - 1]
+  y_cand <- rnorm(1, mean = x_curr, sd = sd_prop)
+  
+  if (y_cand <= 0) {
+    alpha <- 0
+  } else {
+    atas <- pdf_rayleigh(y_cand, sigma_target) * pdf_normal(x_curr, y_cand, sd_prop)
+    bawah <- pdf_rayleigh(x_curr, sigma_target) * pdf_normal(y_cand, x_curr, sd_prop)
+    alpha <- min(1, atas / bawah)
+  }
+  
+  if (runif(1) < alpha) {
+    rantai_norm[t] <- y_cand
+    terima_norm <- terima_norm + 1
+  } else {
+    rantai_norm[t] <- x_curr
+  }
+}
+
+# Buang periode burn-in
+sampel_chisq <- rantai_chisq[(burn_in + 1):n_iter]
+sampel_norm <- rantai_norm[(burn_in + 1):n_iter]
+n_sampel <- length(sampel_chisq)
+
+# Hitung Mean dan Ragam secara manual
+mean_chisq <- sum(sampel_chisq) / n_sampel
+var_chisq <- sum((sampel_chisq - mean_chisq)^2) / (n_sampel - 1)
+acc_chisq <- terima_chisq / (n_iter - 1)
+
+mean_norm <- sum(sampel_norm) / n_sampel
+var_norm <- sum((sampel_norm - mean_norm)^2) / (n_sampel - 1)
+acc_norm <- terima_norm / (n_iter - 1)
+
+# Nilai teoretis Rayleigh
+mean_teori <- sigma_target * sqrt(pi / 2)
+var_teori <- ((4 - pi) / 2) * (sigma_target^2)
+
+# Tabel perbandingan hasil
+hasil_simulasi <- data.frame(
+  Metode = c("Teoretis Rayleigh", "Proposal Chi-Square", "Proposal Normal"),
+  Mean = c(mean_teori, mean_chisq, mean_norm),
+  Ragam = c(var_teori, var_chisq, var_norm),
+  Acceptance_Rate = c(NA, acc_chisq, acc_norm)
+)
+hasil_simulasi
+
+# --- DIAGNOSTIK VISUAL KONVERGENSI ---
+while (!is.null(dev.list())) dev.off()
+
+par(mfrow = c(3, 2), mar = c(4, 4, 2.5, 1))
+
+# 1. Trace Plot
+plot(sampel_chisq, type = "l", col = "steelblue", main = "Trace Plot: Proposal Chi-Square",
+     xlab = "Iterasi", ylab = "X_t")
+abline(h = mean_teori, col = "red", lwd = 2, lty = 2)
+
+plot(sampel_norm, type = "l", col = "darkgreen", main = "Trace Plot: Proposal Normal",
+     xlab = "Iterasi", ylab = "X_t")
+abline(h = mean_teori, col = "red", lwd = 2, lty = 2)
+
+# 2. Histogram Densitas vs Kurva Target
+x_seq <- seq(0, max(c(sampel_chisq, sampel_norm)), length.out = 200)
+
+hist(sampel_chisq, breaks = 30, probability = TRUE, col = "lightblue", border = "white",
+     main = "Densitas Proposal Chi-Square", xlab = "Skor Risiko")
+lines(x_seq, pdf_rayleigh(x_seq, sigma_target), col = "red", lwd = 2)
+
+hist(sampel_norm, breaks = 30, probability = TRUE, col = "lightgreen", border = "white",
+     main = "Densitas Proposal Normal", xlab = "Skor Risiko")
+lines(x_seq, pdf_rayleigh(x_seq, sigma_target), col = "red", lwd = 2)
+
+# 3. QQ-Plot Manual terhadap Kuantil Teoretis Rayleigh
+p_grid <- (1:n_sampel - 0.5) / n_sampel
+kuantil_teori <- sigma_target * sqrt(-2 * log(1 - p_grid))
+
+plot(kuantil_teori, sort(sampel_chisq), type = "l", lwd = 2.5, col = "steelblue",
+     main = "QQ-Plot: Proposal Chi-Square", xlab = "Kuantil Teoretis", ylab = "Kuantil Sampel")
+abline(0, 1, col = "red", lwd = 2, lty = 2)
+
+plot(kuantil_teori, sort(sampel_norm), type = "l", lwd = 2.5, col = "darkgreen",
+     main = "QQ-Plot: Proposal Normal", xlab = "Kuantil Teoretis", ylab = "Kuantil Sampel")
+abline(0, 1, col = "red", lwd = 2, lty = 2)
+
+par(mfrow = c(1, 1))
+```
+
+Interpretasi dan alur pengerjaan :
+
+## TAHAP 5: RESAMPLING (BOOTSTRAP, JACKKNIFE, & CROSS-VALIDATION)
+
+```{r}
+# ==============================================================================
+# TAHAP 5: RESAMPLING (BOOTSTRAP, JACKKNIFE, & CROSS-VALIDATION)
+# ==============================================================================
+
+set.seed(123)
+n_genz <- nrow(genz)
+
+# ------------------------------------------------------------------------------
+# 5A. BOOTSTRAP NONPARAMETRIK (B = 5000)
+# Mengukur ketidakpastian tanpa asumsi Normal pada:
+# 1) Median Burnout Index
+# 2) Korelasi antara Doomscrolling (phone_usage_before_sleep_minutes) & Kualitas Tidur
+# ------------------------------------------------------------------------------
+
+B <- 5000
+
+# Nilai penduga awal (theta_hat) dari sampel asli
+med_burnout_asli   <- median(genz$burnout_index)
+cor_doom_sleep_asli <- cor(genz$phone_usage_before_sleep_minutes, genz$sleep_quality_score)
+
+boot_med_burnout <- numeric(B)
+boot_cor_doom    <- numeric(B)
+
+for (b in 1:B) {
+  idx <- sample(1:n_genz, size = n_genz, replace = TRUE)
+  sampel_b <- genz[idx, ]
+  
+  boot_med_burnout[b] <- median(sampel_b$burnout_index)
+  boot_cor_doom[b]    <- cor(sampel_b$phone_usage_before_sleep_minutes, sampel_b$sleep_quality_score)
+}
+
+# Hitung Mean Bootstrap, Standard Error (se), Bias, dan Selang Kepercayaan 95%
+se_boot_med   <- sqrt(var(boot_med_burnout))
+bias_boot_med <- mean(boot_med_burnout) - med_burnout_asli
+ci_boot_med   <- quantile(boot_med_burnout, probs = c(0.025, 0.975))
+
+se_boot_cor   <- sqrt(var(boot_cor_doom))
+bias_boot_cor <- mean(boot_cor_doom) - cor_doom_sleep_asli
+ci_boot_cor   <- quantile(boot_cor_doom, probs = c(0.025, 0.975))
+
+hasil_bootstrap <- data.frame(
+  Statistik      = c("Median Burnout Index", "Korelasi Doomscrolling vs Kualitas Tidur"),
+  Penduga_Asli   = c(med_burnout_asli, cor_doom_sleep_asli),
+  Mean_Bootstrap = c(mean(boot_med_burnout), mean(boot_cor_doom)),
+  Bias           = c(bias_boot_med, bias_boot_cor),
+  Standard_Error = c(se_boot_med, se_boot_cor),
+  CI_95_Bawah    = c(ci_boot_med[1], ci_boot_cor[1]),
+  CI_95_Atas     = c(ci_boot_med[2], ci_boot_cor[2])
+)
+
+print(hasil_bootstrap)
+
+# Visualisasi Distribusi Bootstrap Korelasi
+df_boot_vis <- data.frame(korelasi = boot_cor_doom)
+
+p_boot <- ggplot(df_boot_vis, aes(x = korelasi)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 35, fill = "steelblue", color = "white", alpha = 0.8) +
+  geom_density(color = "navy", linewidth = 1) +
+  geom_vline(xintercept = cor_doom_sleep_asli, color = "red", linewidth = 1, linetype = "solid") +
+  geom_vline(xintercept = ci_boot_cor, color = "darkred", linewidth = 0.9, linetype = "dashed") +
+  labs(
+    title = "Distribusi Bootstrap Korelasi Doomscrolling vs Kualitas Tidur (B = 5000)",
+    subtitle = "Garis merah solid = penduga asli | Garis putus-putus = selang kepercayaan 95%",
+    x = "Koefisien Korelasi (r)",
+    y = "Densitas"
+  ) +
+  theme_minimal()
+
+print(p_boot)
+
+# ------------------------------------------------------------------------------
+# 5B. JACKKNIFE (LEAVE-ONE-OUT)
+# Diterapkan pada Korelasi Doomscrolling vs Kualitas Tidur & Mean Burnout Index
+# untuk mengevaluasi bias, standard error, dan selang kepercayaan t via pseudo-values
+# ------------------------------------------------------------------------------
+
+mean_burnout_asli <- mean(genz$burnout_index)
+
+jack_mean_burnout <- numeric(n_genz)
+jack_cor_doom     <- numeric(n_genz)
+pseudo_mean       <- numeric(n_genz)
+pseudo_cor        <- numeric(n_genz)
+
+x_doom <- genz$phone_usage_before_sleep_minutes
+y_qual <- genz$sleep_quality_score
+z_burn <- genz$burnout_index
+
+for (i in 1:n_genz) {
+  # Penduga tanpa pengamatan ke-i
+  jack_mean_burnout[i] <- mean(z_burn[-i])
+  jack_cor_doom[i]     <- cor(x_doom[-i], y_qual[-i])
+  
+  # Pseudo-values: theta*_i = n * theta_hat - (n - 1) * theta_(i)
+  pseudo_mean[i] <- n_genz * mean_burnout_asli - (n_genz - 1) * jack_mean_burnout[i]
+  pseudo_cor[i]  <- n_genz * cor_doom_sleep_asli - (n_genz - 1) * jack_cor_doom[i]
+}
+
+# Bias & Standard Error Jackknife
+bias_jack_mean <- (n_genz - 1) * (mean(jack_mean_burnout) - mean_burnout_asli)
+se_jack_mean   <- sqrt(var(pseudo_mean) / n_genz)
+ci_jack_mean   <- mean(pseudo_mean) + c(-1, 1) * qt(0.975, df = n_genz - 1) * se_jack_mean
+
+bias_jack_cor <- (n_genz - 1) * (mean(jack_cor_doom) - cor_doom_sleep_asli)
+se_jack_cor   <- sqrt(var(pseudo_cor) / n_genz)
+ci_jack_cor   <- mean(pseudo_cor) + c(-1, 1) * qt(0.975, df = n_genz - 1) * se_jack_cor
+
+hasil_jackknife <- data.frame(
+  Statistik      = c("Mean Burnout Index", "Korelasi Doomscrolling vs Kualitas Tidur"),
+  Penduga_Asli   = c(mean_burnout_asli, cor_doom_sleep_asli),
+  Mean_Pseudo    = c(mean(pseudo_mean), mean(pseudo_cor)),
+  Bias_Jackknife = c(bias_jack_mean, bias_jack_cor),
+  SE_Jackknife   = c(se_jack_mean, se_jack_cor),
+  CI_95_Bawah    = c(ci_jack_mean[1], ci_jack_cor[1]),
+  CI_95_Atas     = c(ci_jack_mean[2], ci_jack_cor[2])
+)
+
+print(hasil_jackknife)
+
+# ------------------------------------------------------------------------------
+# 5C. VALIDASI SILANG (10-FOLD CROSS-VALIDATION)
+# Membandingkan 4 spesifikasi model prediksi stress_level:
+# 1. Linier | 2. Kuadratik | 3. Eksponensial | 4. Log-Log
+# ------------------------------------------------------------------------------
+
+k_folds <- 10
+fold_id <- sample(rep(1:k_folds, length.out = n_genz))
+
+err_lin <- numeric(n_genz)
+err_kua <- numeric(n_genz)
+err_eks <- numeric(n_genz)
+err_log <- numeric(n_genz)
+
+for (k in 1:k_folds) {
+  train_data <- genz[fold_id != k, ]
+  test_data  <- genz[fold_id == k, ]
+  idx_test   <- which(fold_id == k)
+  
+  # Model 1: Linier
+  m1 <- lm(stress_level ~ phone_usage_before_sleep_minutes + sleep_duration_hours, 
+           data = train_data)
+  pred1 <- predict(m1, newdata = test_data)
+  err_lin[idx_test] <- test_data$stress_level - pred1
+  
+  # Model 2: Kuadratik
+  m2 <- lm(stress_level ~ phone_usage_before_sleep_minutes + I(phone_usage_before_sleep_minutes^2) + 
+             sleep_duration_hours + I(sleep_duration_hours^2), 
+           data = train_data)
+  pred2 <- predict(m2, newdata = test_data)
+  err_kua[idx_test] <- test_data$stress_level - pred2
+  
+  # Model 3: Eksponensial -> log(Y) ~ X1 + X2, lalu dikembalikan dengan exp()
+  m3 <- lm(log(stress_level) ~ phone_usage_before_sleep_minutes + sleep_duration_hours, 
+           data = train_data)
+  pred3 <- exp(predict(m3, newdata = test_data))
+  err_eks[idx_test] <- test_data$stress_level - pred3
+  
+  # Model 4: Log-Log -> pakai log1p() untuk durasi ponsel karena ada nilai 0 menit
+  m4 <- lm(log(stress_level) ~ log1p(phone_usage_before_sleep_minutes) + log(sleep_duration_hours), 
+           data = train_data)
+  pred4 <- exp(predict(m4, newdata = test_data))
+  err_log[idx_test] <- test_data$stress_level - pred4
+}
+
+# Hitung MSE dan RMSE masing-masing model
+mse_cv <- c(
+  mean(err_lin^2),
+  mean(err_kua^2),
+  mean(err_eks^2),
+  mean(err_log^2)
+)
+
+hasil_cv <- data.frame(
+  Model   = c("1. Linier", "2. Kuadratik", "3. Eksponensial", "4. Log-Log"),
+  CV_MSE  = mse_cv,
+  CV_RMSE = sqrt(mse_cv)
+)
+
+print(hasil_cv)
+
+# Visualisasi Perbandingan MSE Cross-Validation
+p_cv <- ggplot(hasil_cv, aes(x = reorder(Model, CV_MSE), y = CV_MSE, fill = Model)) +
+  geom_col(width = 0.6, alpha = 0.9) +
+  geom_text(aes(label = round(CV_MSE, 4)), vjust = -0.4, size = 3.8, fontface = "bold") +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    title = "Perbandingan Galat Prediksi (10-Fold CV MSE) Antar Model",
+    subtitle = "Prediksi Tingkat Stres dari Durasi Ponsel Sebelum Tidur & Durasi Tidur",
+    x = "Spesifikasi Model",
+    y = "Mean Squared Error (MSE)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+print(p_cv)
+```
+
+## Tahap 6: MACHINE LEARNING (RANDOM FOREST & CLUSTERING K-MEANS VS K-MEDOIDS)
+
+```{r}
+# ==============================================================================
+# TAHAP 6: MACHINE LEARNING (RANDOM FOREST & CLUSTERING K-MEANS VS K-MEDOIDS)
+# ==============================================================================
+
+library(randomForest)
+library(cluster)
+library(ggplot2)
+library(dplyr)
+
+set.seed(123)
+
+# ------------------------------------------------------------------------------
+# 6A. KLASIFIKASI RISIKO BURNOUT & FEATURE IMPORTANCE (RANDOM FOREST)
+# Catatan Penting:
+# Variabel burnout_index, stress_level, dan sleep_quality_score HARUS DIKELUARKAN
+# dari prediktor untuk mencegah "data leakage" (kebocoran target), karena
+# burnout_risk dibentuk langsung dari variabel-variabel tersebut.
+# ------------------------------------------------------------------------------
+
+# Siapkan dataset khusus pemodelan klasifikasi
+fitur_exclude <- c("user_id", "burnout_index", "stress_level", "sleep_quality_score")
+df_rf <- genz[, !(names(genz) %in% fitur_exclude)]
+
+# Pastikan target berupa factor dengan level terurut ("Rendah", "Tinggi")
+df_rf$burnout_risk <- factor(df_rf$burnout_risk, levels = c("Rendah", "Tinggi"))
+
+# Stratified Train-Test Split (80% Train, 20% Test)
+idx_rendah   <- which(df_rf$burnout_risk == "Rendah")
+idx_tinggi   <- which(df_rf$burnout_risk == "Tinggi")
+train_rendah <- sample(idx_rendah, size = floor(0.8 * length(idx_rendah)))
+train_tinggi <- sample(idx_tinggi, size = floor(0.8 * length(idx_tinggi)))
+idx_train    <- c(train_rendah, train_tinggi)
+
+train_rf <- df_rf[idx_train, ]
+test_rf  <- df_rf[-idx_train, ]
+
+# Latih Model Random Forest
+model_rf <- randomForest(
+  burnout_risk ~ .,
+  data = train_rf,
+  ntree = 500,
+  importance = TRUE
+)
+
+print(model_rf)
+
+# Prediksi pada Data Uji (Test Set)
+pred_rf <- predict(model_rf, newdata = test_rf)
+cm <- table(Aktual = test_rf$burnout_risk, Prediksi = pred_rf)
+
+print("Confusion Matrix (Data Test):")
+print(cm)
+
+# Hitung Metrik Evaluasi (Kelas Positif = "Tinggi")
+TN <- cm["Rendah", "Rendah"]
+FP <- cm["Rendah", "Tinggi"]
+FN <- cm["Tinggi", "Rendah"]
+TP <- cm["Tinggi", "Tinggi"]
+
+accuracy          <- (TP + TN) / sum(cm)
+recall_tinggi     <- TP / (TP + FN) # Sensitivity
+specificity       <- TN / (TN + FP)
+balanced_accuracy <- (recall_tinggi + specificity) / 2
+precision_tinggi  <- TP / (TP + FP)
+f1_score          <- 2 * (precision_tinggi * recall_tinggi) / (precision_tinggi + recall_tinggi)
+
+evaluasi_rf <- data.frame(
+  Metrik = c("Accuracy", "Balanced Accuracy", "Precision (Tinggi)", "Recall (Tinggi)", "F1-Score (Tinggi)"),
+  Nilai  = round(c(accuracy, balanced_accuracy, precision_tinggi, recall_tinggi, f1_score), 4)
+)
+
+print(evaluasi_rf)
+
+# Ekstrak & Visualisasikan Feature Importance (MeanDecreaseGini)
+imp_matrix <- importance(model_rf)
+df_imp <- data.frame(
+  Variabel   = rownames(imp_matrix),
+  Importance = imp_matrix[, "MeanDecreaseGini"]
+)
+
+p_rf_imp <- ggplot(df_imp, aes(x = reorder(Variabel, Importance), y = Importance, fill = Importance)) +
+  geom_col(width = 0.65) +
+  coord_flip() +
+  scale_fill_gradient(low = "skyblue", high = "darkblue") +
+  geom_text(aes(label = round(Importance, 2)), hjust = -0.15, size = 3.5) +
+  expand_limits(y = max(df_imp$Importance) * 1.15) +
+  labs(
+    title = "Feature Importance Penentu Risiko \n Burnout Gen Z (Random Forest)",
+    subtitle = "Berdasarkan nilai Mean Decrease Gini \n (tanpa kebocoran variabel target)",
+    x = "Variabel Gaya Hidup & Demografi",
+    y = "Tingkat Kepentingan (Mean Decrease Gini)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+print(p_rf_imp)
+
+# ------------------------------------------------------------------------------
+# 6B. SEGMENTASI PERSONA GEN Z: KOMPARASI K-MEANS VS K-MEDOIDS (PAM)
+# ------------------------------------------------------------------------------
+
+# 1. Pilih variabel numerik perilaku digital, tidur, stres, dan kafein
+df_clust <- data.frame(
+  daily_screen_time  = genz$daily_screen_time_hours,
+  phone_before_sleep = genz$phone_usage_before_sleep_minutes,
+  sleep_duration     = genz$sleep_duration_hours,
+  sleep_quality      = genz$sleep_quality_score,
+  stress_level       = genz$stress_level,
+  caffeine_cups      = as.numeric(as.character(genz$caffeine_intake_cups))
+)
+
+# Standarisasi Z-Score agar semua variabel berskala setara
+df_clust_scaled <- scale(df_clust)
+jarak_euclid    <- dist(df_clust_scaled, method = "euclidean")
+
+# 2. Cari Jumlah Klaster Optimal (k = 2 s/d 6) dengan Rata-Rata Silhouette Score
+k_range    <- 2:6
+sil_kmeans <- numeric(length(k_range))
+sil_pam    <- numeric(length(k_range))
+
+for (i in seq_along(k_range)) {
+  k <- k_range[i]
+  
+  # K-Means
+  km_res <- kmeans(df_clust_scaled, centers = k, nstart = 25)
+  ss_km  <- silhouette(km_res$cluster, jarak_euclid)
+  sil_kmeans[i] <- mean(ss_km[, 3])
+  
+  # K-Medoids (PAM)
+  pam_res <- pam(df_clust_scaled, k = k)
+  sil_pam[i] <- pam_res$silinfo$avg.width
+}
+
+df_sil <- data.frame(
+  k                = rep(k_range, 2),
+  Metode           = rep(c("K-Means", "K-Medoids (PAM)"), each = length(k_range)),
+  Silhouette_Score = c(sil_kmeans, sil_pam)
+)
+
+print(df_sil)
+
+# Plot Perbandingan Silhouette Score
+p_sil <- ggplot(df_sil, aes(x = k, y = Silhouette_Score, color = Metode, group = Metode)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = k_range) +
+  scale_color_brewer(palette = "Set1") +
+  labs(
+    title = "Penentuan Jumlah Klaster Optimal: K-Means vs K-Medoids",
+    subtitle = "Berdasarkan rata-rata Silhouette Score (semakin tinggi semakin baik)",
+    x = "Jumlah Klaster (k)",
+    y = "Rata-rata Silhouette Score"
+  ) +
+  theme_minimal()
+
+print(p_sil)
+
+# 3. Jalankan K-Means & K-Medoids pada k optimal masing-masing
+k_opt_km  <- k_range[which.max(sil_kmeans)]
+k_opt_pam <- k_range[which.max(sil_pam)]
+
+cat("k optimal K-Means :", k_opt_km,  "| Silhouette:", round(max(sil_kmeans), 4), "\n")
+cat("k optimal K-Medoids:", k_opt_pam, "| Silhouette:", round(max(sil_pam), 4), "\n")
+
+final_km  <- kmeans(df_clust_scaled, centers = k_opt_km, nstart = 25)
+final_pam <- pam(df_clust_scaled, k = k_opt_pam)
+
+# 4. Reduksi Dimensi PCA untuk Visualisasi Klaster 2D
+pca_res <- prcomp(df_clust_scaled, center = FALSE, scale. = FALSE)
+var_exp <- round(100 * (pca_res$sdev^2 / sum(pca_res$sdev^2)), 1)
+
+df_pca <- data.frame(
+  PC1              = pca_res$x[, 1],
+  PC2              = pca_res$x[, 2],
+  Klaster_KMeans   = as.factor(final_km$cluster),
+  Klaster_KMedoids = as.factor(final_pam$clustering)
+)
+
+# Plot PCA Klaster K-Means
+p_pca_km <- ggplot(df_pca, aes(x = PC1, y = PC2, color = Klaster_KMeans)) +
+  geom_point(alpha = 0.5, size = 1.5) +
+  stat_ellipse(level = 0.90, linewidth = 1) +
+  labs(
+    title = paste0("Visualisasi Klaster K-Means (k = ", k_opt_km, ") pada Ruang PCA"),
+    x = paste0("PC1 (", var_exp[1], "% varians)"),
+    y = paste0("PC2 (", var_exp[2], "% varians)"),
+    color = "Klaster"
+  ) +
+  theme_minimal()
+
+print(p_pca_km)
+
+# Plot PCA Klaster K-Medoids
+p_pca_pam <- ggplot(df_pca, aes(x = PC1, y = PC2, color = Klaster_KMedoids)) +
+  geom_point(alpha = 0.5, size = 1.5) +
+  stat_ellipse(level = 0.90, linewidth = 1) +
+  labs(
+    title = paste0("Visualisasi Klaster K-Medoids (k = ", k_opt_pam, ") pada Ruang PCA"),
+    x = paste0("PC1 (", var_exp[1], "% varians)"),
+    y = paste0("PC2 (", var_exp[2], "% varians)"),
+    color = "Klaster"
+  ) +
+  theme_minimal()
+
+print(p_pca_pam)
+
+# 5. Profilisasi Persona Tiap Klaster (Rata-rata Variabel Asli)
+profil_kmeans <- df_clust %>%
+  mutate(Klaster = final_km$cluster) %>%
+  group_by(Klaster) %>%
+  summarise(
+    Jumlah_Anggota = n(),
+    across(everything(), ~ round(mean(.x), 2))
+  )
+
+print("=== Profil Klaster K-Means ===")
+print(profil_kmeans)
+
+profil_kmedoids <- df_clust %>%
+  mutate(Klaster = final_pam$clustering) %>%
+  group_by(Klaster) %>%
+  summarise(
+    Jumlah_Anggota = n(),
+    across(everything(), ~ round(mean(.x), 2))
+  )
+
+print("=== Profil Klaster K-Medoids ===")
+print(profil_kmedoids)
+```
