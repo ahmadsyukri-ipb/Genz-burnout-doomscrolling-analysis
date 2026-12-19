@@ -69,7 +69,7 @@ Temuan awal ini memberi petunjuk menarik: **kopi tampaknya bukan biang keladi ut
 
 ## 🎲 Babak 2: Simulasi Risiko dengan *MCMC Metropolis-Hastings*
 
-Data skor risiko *burnout* di dunia nyata jarang berbentuk simetris sempurna seperti kurva lonceng; sebarannya cenderung miring dan selalu bernilai positif. Untuk memodelkan peluang risiko secara realistis, digunakan simulasi **Markov Chain Monte Carlo (MCMC)** dengan algoritma ***Metropolis-Hastings*** sebanyak **10.000 iterasi** (dengan membuang 2.000 iterasi awal sebagai masa pemanasan/*burn-in*).
+Data skor risiko *burnout* di dunia nyata jarang berbentuk simetris sempurna seperti kurva lonceng (_bell-shaped_); sebarannya cenderung miring dan selalu bernilai positif. Untuk memodelkan peluang risiko secara realistis, digunakan simulasi **Markov Chain Monte Carlo (MCMC)** dengan algoritma ***Metropolis-Hastings*** sebanyak **10.000 iterasi** (dengan membuang 2.000 iterasi awal sebagai masa pemanasan/*burn-in*).
 
 Simulasi ini menguji dua "mesin penjelajah" (*proposal distribution*) yang berbeda untuk meniru kurva target **Rayleigh**:
 
@@ -90,11 +90,11 @@ Dari grafik diagnostik di atas, terlihat bahwa baik *trace plot* (kestabilan ran
 
 ## 🧪 Babak 3: Menguji Ketahanan Fakta (*Resampling*)
 
-Apakah hubungan negatif antara bermain ponsel sebelum tidur dan kualitas tidur benar-benar nyata, atau hanya kebetulan pada sampel data ini? Untuk membuktikannya tanpa bergantung pada asumsi statistik yang kaku, dilakukan uji kocok ulang data (*resampling*):
+Apakah hubungan negatif antara bermain ponsel sebelum tidur dan kualitas tidur benar-benar nyata, atau hanya kebetulan pada sampel data ini? Untuk membuktikannya tanpa bergantung pada asumsi statistik yang kaku, dilakukan uji acak ulang data (*resampling*):
 
 ### 1. *Bootstrap* (5.000 Kali Pengambilan Sampel Ulang) & *Jackknife* (*Leave-One-Out*)
 
-Bayangkan data yang ada dikocok dan ditarik ulang sebanyak **5.000 kali** untuk melihat seberapa stabil angka yang dihasilkan:
+Bayangkan data yang ada diacak dan ditarik ulang sebanyak **5.000 kali** untuk melihat seberapa stabil angka yang dihasilkan:
 
 * **Korelasi *Doomscrolling* vs Kualitas Tidur:** Bernilai **-0,3306**. Dengan *Bootstrap*, selang kepercayaan 95% berada di rentang **[-0,3634; -0,2975]** dengan bias mendekati nol (**-0,0000275**).
 * **Validasi Silang *Jackknife*:** Menghasilkan selang kepercayaan yang nyaris identik, yakni **[-0,3633; -0,2980]** dengan *standard error* **0,0167**.
